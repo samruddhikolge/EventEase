@@ -1,46 +1,131 @@
 
-# Import FastAPI's TestClient to test our API without starting a server
-from fastapi.testclient import TestClient
-
-# Import our FastAPI application
-from app.main import app
-
-# Create a test client for sending HTTP requests
-client = TestClient(app)
+# Import the registration API test client fixture through pytest
+# The client fixture is defined in conftest.py
 
 
-def test_register_new_user():
+def test_register_new_user(client):
     """
-    Test whether a new user can successfully register.
+    Test successful registration of a new user.
 
     Expected:
-    - API should return HTTP 201 (Created).
-    - User's name and email should be returned.
-    - Password should never be returned in the response.
+    - HTTP status code should be 201.
+    - User details should be returned.
+    - Password should not be exposed.
     """
 
-    # Arrange: Prepare the registration details
+    # Arrange: Prepare user registration details
     user_data = {
         "name": "Rahul",
         "email": "rahul@example.com",
         "password": "Rahul@123"
     }
 
-    # Act: Send a POST request to the registration endpoint
+    # Act: Send a registration request
     response = client.post(
         "/api/auth/register",
         json=user_data
     )
 
-    # Assert: Check whether registration was successful
+    # Assert: Check successful registration
     assert response.status_code == 201
 
-    # Convert the JSON response into a Python dictionary
+    # Read the response JSON
     result = response.json()
 
-    # Verify that the correct user details are returned
+    # Verify returned user information
     assert result["name"] == "Rahul"
     assert result["email"] == "rahul@example.com"
 
-    # Verify that the password is not exposed
+    # Ensure the password is not returned
     assert "password" not in result
+
+
+def test_register_duplicate_email(client):
+    """
+    Test whether duplicate email registration is rejected.
+
+    Expected:
+    - First registration should succeed.
+    - Second registration with the same email should fail.
+    - API should return HTTP 409.
+    """
+
+    # Arrange: Prepare user details
+    user_data = {
+        "name": "Priya",
+        "email": "priya_duplicate@example.com",
+        "password": "Priya@123"
+    }
+
+    # Act: Register the user for the first time
+    first_response = client.post(
+        "/api/auth/register",
+        json=user_data
+    )
+
+    # Assert: First registration should succeed
+    assert first_response.status_code == 201
+
+    # Act: Register again using the same email
+    second_response = client.post(
+        "/api/auth/register",
+        json=user_data
+    )
+
+    # Assert: Duplicate registration should be rejected
+    assert second_response.status_code == 409
+
+    # Verify the error message
+    assert second_response.json()["detail"] == "Email already registered"
+
+#LOGIN PAGE :
+
+def test_login_with_valid_credentials(client):
+    # First, register a user
+    user_data = {
+        "name": "Rahul",
+        "email": "rahul_login@example.com",
+        "password": "Rahul@123"
+    }
+
+    register_response = client.post(
+        "/api/auth/register",
+        json=user_data
+    )
+    assert register_response.status_code == 201
+
+    # Now, try logging in
+    login_response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "rahul_login@example.com",
+            "password": "Rahul@123"
+        }
+    )
+
+    assert login_response.status_code == 200
+    assert "access_token" in login_response.json()
+    assert login_response.json()["token_type"] == "bearer"
+
+
+def test_login_with_wrong_password(client):
+    # Register a user first
+    user_data = {
+        "name": "Priya",
+        "email": "priya_login@example.com",
+        "password": "Priya@123"
+    }
+
+    client.post("/api/auth/register", json=user_data)
+
+    # Try logging in with an incorrect password
+    login_response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "priya_login@example.com",
+            "password": "WrongPassword123"
+        }
+    )
+
+    assert login_response.status_code == 401
+    assert login_response.json()["detail"] == "Invalid email or password"
