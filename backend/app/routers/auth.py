@@ -17,6 +17,10 @@ from app.models.user import User
 # Import request and response schemas
 from app.schemas.user import UserCreate, UserResponse
 
+from datetime import datetime, timedelta, timezone
+from jose import jwt
+from app.schemas.user import UserLogin
+
 
 # Create an authentication router
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -83,3 +87,60 @@ def register_user(
         # Undo database changes if something goes wrong
         db.rollback()
         raise
+
+# JWT configuration
+SECRET_KEY = "change-this-to-a-long-random-secret-key"
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+
+def create_access_token(data: dict):
+    # Copy the user information
+    to_encode = data.copy()
+
+    # Set token expiration time
+    expire = datetime.now(timezone.utc) + timedelta(
+        minutes=ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+
+    to_encode.update({"exp": expire})
+
+    # Generate JWT token
+    encoded_jwt = jwt.encode(
+        to_encode,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+    return encoded_jwt
+
+
+@router.post("/login")
+def login_user(
+    login_data: UserLogin,
+    db: Session = Depends(get_db)
+):
+    # Find user using email
+    user = db.query(User).filter(
+        User.email == login_data.email
+    ).first()
+
+    # Check email and password
+    if not user or not password_hash.verify(
+        login_data.password,
+        user.hashed_password
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password"
+        )
+
+    # Generate access token
+    access_token = create_access_token(
+        data={"sub": str(user.id), "role": user.role}
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }

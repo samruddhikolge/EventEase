@@ -23,3 +23,7 @@ class UserResponse(BaseModel):
 
     # Read data from SQLAlchemy model objects
     model_config = {"from_attributes": True}
+#login
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
