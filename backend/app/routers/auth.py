@@ -164,3 +164,10 @@ def create_access_token(data: dict):
 
     return encoded_jwt
 
+from app.auth_dependencies import get_current_user
+@router.get("/me", response_model=UserResponse)
+def get_my_profile(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user
+
