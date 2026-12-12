@@ -1,0 +1,43 @@
+
+# Import FastAPI
+from fastapi import FastAPI
+
+# Import database components
+from app.database import Base, engine
+
+# Import user model so SQLAlchemy knows about the table
+from app.models.user import User
+
+# Import authentication router
+from app.routers.auth import router as auth_router
+
+
+# Create database tables if they do not exist
+Base.metadata.create_all(bind=engine)
+
+# Create FastAPI application
+app = FastAPI(
+    title="Event Ticket Booking System",
+    description="API for event management and ticket booking",
+    version="1.0.0"
+)
+
+
+# Register authentication endpoints
+app.include_router(auth_router)
+
+
+# Home endpoint
+@app.get("/")
+def home():
+    return {
+        "message": "Welcome to Event Ticket Booking System",
+        "status": "Running"
+    }
+
+
+# Health-check endpoint
+@app.get("/health")
+def health_check():
+    return {"status": "healthy"}
+
