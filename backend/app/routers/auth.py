@@ -20,6 +20,7 @@ from app.schemas.user import UserCreate, UserResponse
 from datetime import datetime, timedelta, timezone
 from jose import jwt
 from app.schemas.user import UserLogin
+from app.config import settings
 
 
 # Create an authentication router
@@ -88,10 +89,7 @@ def register_user(
         db.rollback()
         raise
 
-# JWT configuration
-SECRET_KEY = "change-this-to-a-long-random-secret-key"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
 
 
 def create_access_token(data: dict):
@@ -136,11 +134,33 @@ def login_user(
         )
 
     # Generate access token
+   # Generate access token
     access_token = create_access_token(
         data={"sub": str(user.id), "role": user.role}
     )
 
+    # Return the token
     return {
         "access_token": access_token,
         "token_type": "bearer"
     }
+def create_access_token(data: dict):
+    # Copy the user information
+    to_encode = data.copy()
+
+    # Calculate token expiration
+    expire = datetime.now(timezone.utc) + timedelta(
+        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+
+    to_encode.update({"exp": expire})
+
+    # Generate signed JWT
+    encoded_jwt = jwt.encode(
+        to_encode,
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM
+    )
+
+    return encoded_jwt
+
