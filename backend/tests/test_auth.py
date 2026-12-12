@@ -1,7 +1,9 @@
 
 # Import the registration API test client fixture through pytest
 # The client fixture is defined in conftest.py
-
+from jose import jwt
+from datetime import datetime, timedelta, timezone
+from app.config import settings
 
 def test_register_new_user(client):
     """
@@ -129,3 +131,80 @@ def test_login_with_wrong_password(client):
 
     assert login_response.status_code == 401
     assert login_response.json()["detail"] == "Invalid email or password"
+
+    #JWT AUTHENCATION
+
+
+
+
+def test_access_protected_route_with_valid_token(client):
+    # Register a user
+    user_data = {
+        "name": "Amit",
+        "email": "amit_token@example.com",
+        "password": "Amit@123"
+    }
+
+    client.post("/api/auth/register", json=user_data)
+
+    # Login and obtain JWT
+    login_response = client.post(
+        "/api/auth/login",
+        json={
+            "email": user_data["email"],
+            "password": user_data["password"]
+        }
+    )
+
+    token = login_response.json()["access_token"]
+
+    # Access a protected endpoint (not implemented yet)
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["email"] == user_data["email"]
+
+
+def test_access_protected_route_without_token(client):
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 401
+
+
+def test_access_protected_route_with_invalid_token(client):
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": "Bearer invalid.token.value"}
+    )
+
+    assert response.status_code == 401
+
+
+def test_access_protected_route_with_expired_token(client):
+    expired_payload = {
+        "sub": "1",
+        "role": "user",
+        "exp": datetime.now(timezone.utc) - timedelta(minutes=5)
+    }
+
+    """expired_token = jwt.encode(
+        expired_payload,
+        "replace-with-your-test-secret",
+        algorithm="HS256"
+    )"""""
+    expired_token = jwt.encode(
+    expired_payload,
+    settings.SECRET_KEY,
+    algorithm=settings.ALGORITHM
+)
+
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {expired_token}"}
+    )
+
+    assert response.status_code == 401
+
