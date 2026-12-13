@@ -93,3 +93,67 @@ def search_events(
     ).order_by(Event.event_date.asc()).all()
 
     return events
+
+#UPDATING 
+
+@router.put("/{event_id}", response_model=EventResponse)
+def update_event(
+    event_id: int,
+    event_data: EventCreate,
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin)
+):
+    # Find the event
+    event = db.query(Event).filter(
+        Event.id == event_id
+    ).first()
+
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found"
+        )
+
+    # Check whether another event uses this event code
+    duplicate_code = db.query(Event).filter(
+        Event.event_code == event_data.event_code,
+        Event.id != event_id
+    ).first()
+
+    if duplicate_code:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event code already exists"
+        )
+
+    # Calculate how many seats have already been booked
+    booked_seats = event.total_seats - event.available_seats
+
+    # Do not reduce total seats below already-booked seats
+    if event_data.total_seats < booked_seats:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Total seats cannot be less than booked seats"
+        )
+
+    # Update event information
+    event.name = event_data.name
+    event.event_code = event_data.event_code
+    event.description = event_data.description
+    event.venue = event_data.venue
+    event.event_date = event_data.event_date
+    event.ticket_price = event_data.ticket_price
+    event.total_seats = event_data.total_seats
+
+    # Preserve existing bookings
+    event.available_seats = event_data.total_seats - booked_seats
+
+    try:
+        db.commit()
+        db.refresh(event)
+        return event
+
+    except Exception:
+        db.rollback()
+        raise
+
