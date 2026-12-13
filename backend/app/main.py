@@ -15,6 +15,11 @@ from app.routers.events import router as events_router
 from app.models.booking import Booking
 from app.routers.bookings import router as bookings_router
 
+from app.routers.bookings import router as bookings_router
+from app.routers.bookings import cancellation_router
+
+
+
 
 # Create database tables if they do not exist
 Base.metadata.create_all(bind=engine)
@@ -46,3 +51,6 @@ def health_check():
     return {"status": "healthy"}
 
 app.include_router(bookings_router)
+
+app.include_router(bookings_router)
+app.include_router(cancellation_router)
