@@ -6,6 +6,7 @@ from app.auth_dependencies import get_current_user
 from app.main import app
 from app.models.user import User
 from fastapi.testclient import TestClient
+from app.models.event import Event
 
 
 def test_admin_can_create_event(client):
@@ -125,3 +126,152 @@ def test_search_events_by_venue(client):
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
+
+    #FOR UPDATING
+
+def create_test_event(client):
+    """Create an event as admin for update tests."""
+
+    admin = User(
+        id=1,
+        name="Admin",
+        email="admin@example.com",
+        hashed_password="test_hash",
+        role="admin"
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: admin
+
+    event_data = {
+        "name": "Original Concert",
+        "event_code": "CONCERT100",
+        "description": "Original description",
+        "venue": "Pune",
+        "event_date": (
+            datetime.now(timezone.utc) + timedelta(days=30)
+        ).isoformat(),
+        "ticket_price": 500,
+        "total_seats": 100
+    }
+
+    response = client.post("/api/events", json=event_data)
+    assert response.status_code == 201
+
+    return response.json()["id"]
+
+
+def test_admin_can_update_event(client):
+    event_id = create_test_event(client)
+
+    updated_data = {
+        "name": "Updated Concert",
+        "event_code": "CONCERT100",
+        "description": "Updated description",
+        "venue": "Mumbai",
+        "event_date": (
+            datetime.now(timezone.utc) + timedelta(days=45)
+        ).isoformat(),
+        "ticket_price": 700,
+        "total_seats": 120
+    }
+
+    response = client.put(
+        f"/api/events/{event_id}",
+        json=updated_data
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Updated Concert"
+    assert response.json()["ticket_price"] == 700
+
+
+def test_normal_user_cannot_update_event(client):
+    event_id = create_test_event(client)
+
+    normal_user = User(
+        id=2,
+        name="Rahul",
+        email="rahul@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: normal_user
+
+    try:
+        response = client.put(
+            f"/api/events/{event_id}",
+            json={
+                "name": "Unauthorized Update",
+                "event_code": "CONCERT100",
+                "description": "Test",
+                "venue": "Pune",
+                "event_date": (
+                    datetime.now(timezone.utc) + timedelta(days=40)
+                ).isoformat(),
+                "ticket_price": 500,
+                "total_seats": 100
+            }
+        )
+
+        assert response.status_code == 403
+
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_update_nonexistent_event(client):
+    admin = User(
+        id=1,
+        name="Admin",
+        email="admin@example.com",
+        hashed_password="test_hash",
+        role="admin"
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: admin
+
+    try:
+        response = client.put(
+            "/api/events/9999",
+            json={
+                "name": "New Concert",
+                "event_code": "NEW999",
+                "description": "Test",
+                "venue": "Pune",
+                "event_date": (
+                    datetime.now(timezone.utc) + timedelta(days=30)
+                ).isoformat(),
+                "ticket_price": 500,
+                "total_seats": 100
+            }
+        )
+
+        assert response.status_code == 404
+
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_update_event_rejects_invalid_price(client):
+    event_id = create_test_event(client)
+
+    updated_data = {
+        "name": "Updated Concert",
+        "event_code": "CONCERT100",
+        "description": "Test",
+        "venue": "Pune",
+        "event_date": (
+            datetime.now(timezone.utc) + timedelta(days=30)
+        ).isoformat(),
+        "ticket_price": -100,
+        "total_seats": 100
+    }
+
+    response = client.put(
+        f"/api/events/{event_id}",
+        json=updated_data
+    )
+
+    assert response.status_code == 422
+
