@@ -97,3 +97,31 @@ def test_event_rejects_invalid_ticket_price(client):
         assert response.status_code == 422
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+ #SEARCHING AND VIEWING THE EVENTS
+
+def test_view_all_upcoming_events(client):
+    response = client.get("/api/events")
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
+def test_search_events_by_name(client):
+    response = client.get(
+        "/api/events/search",
+        params={"q": "Python"}
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
+def test_search_events_by_venue(client):
+    response = client.get(
+        "/api/events/search",
+        params={"q": "Pune"}
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
