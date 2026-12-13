@@ -6,6 +6,8 @@ from app.database import get_db
 from app.models.event import Event
 from app.schemas.event import EventCreate, EventResponse
 from app.auth_dependencies import require_admin
+from datetime import datetime, timezone
+from sqlalchemy import or_
 
 
 router = APIRouter(
@@ -56,3 +58,38 @@ def create_event(
     except Exception:
         db.rollback()
         raise
+
+
+# View all upcoming events
+@router.get("", response_model=list[EventResponse])
+def get_all_events(db: Session = Depends(get_db)):
+
+    current_time = datetime.now(timezone.utc)
+
+    events = db.query(Event).filter(
+        Event.event_date > current_time,
+        Event.available_seats > 0
+    ).order_by(Event.event_date.asc()).all()
+
+    return events
+
+
+# Search upcoming events
+@router.get("/search", response_model=list[EventResponse])
+def search_events(
+    q: str,
+    db: Session = Depends(get_db)
+):
+    current_time = datetime.now(timezone.utc)
+
+    events = db.query(Event).filter(
+        Event.event_date > current_time,
+        Event.available_seats > 0,
+        or_(
+            Event.name.ilike(f"%{q}%"),
+            Event.venue.ilike(f"%{q}%"),
+            Event.event_code.ilike(f"%{q}%")
+        )
+    ).order_by(Event.event_date.asc()).all()
+
+    return events
