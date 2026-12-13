@@ -12,6 +12,8 @@ from app.models.user import User
 from app.routers.auth import router as auth_router
  #Import authenatication for event from routers
 from app.routers.events import router as events_router
+from app.models.booking import Booking
+from app.routers.bookings import router as bookings_router
 
 
 # Create database tables if they do not exist
@@ -43,3 +45,4 @@ def home():
 def health_check():
     return {"status": "healthy"}
 
+app.include_router(bookings_router)
