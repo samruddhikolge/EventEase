@@ -10,6 +10,8 @@ from app.models.user import User
 
 # Import authentication router
 from app.routers.auth import router as auth_router
+ #Import authenatication for event from routers
+from app.routers.events import router as events_router
 
 
 # Create database tables if they do not exist
@@ -25,7 +27,7 @@ app = FastAPI(
 
 # Register authentication endpoints
 app.include_router(auth_router)
-
+app.include_router(events_router)
 
 # Home endpoint
 @app.get("/")
