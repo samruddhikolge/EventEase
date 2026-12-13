@@ -322,3 +322,75 @@ def test_delete_nonexistent_event(client):
         assert response.status_code == 404
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+        #TO ADD SEATS TO AN EVENT
+
+def test_admin_can_add_seats(client):
+    event_id = create_test_event(client)
+
+    response = client.post(
+        f"/api/events/{event_id}/add-seats",
+        json={"seats": 50}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total_seats"] == 150
+    assert response.json()["available_seats"] == 150
+
+
+def test_normal_user_cannot_add_seats(client):
+    event_id = create_test_event(client)
+
+    normal_user = User(
+        id=2,
+        name="Rahul",
+        email="rahul@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: normal_user
+
+    try:
+        response = client.post(
+            f"/api/events/{event_id}/add-seats",
+            json={"seats": 50}
+        )
+
+        assert response.status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_add_seats_rejects_zero_or_negative(client):
+    event_id = create_test_event(client)
+
+    response = client.post(
+        f"/api/events/{event_id}/add-seats",
+        json={"seats": 0}
+    )
+
+    assert response.status_code == 422
+
+
+def test_add_seats_for_nonexistent_event(client):
+    admin = User(
+        id=1,
+        name="Admin",
+        email="admin@example.com",
+        hashed_password="test_hash",
+        role="admin"
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: admin
+
+    try:
+        response = client.post(
+            "/api/events/9999/add-seats",
+            json={"seats": 50}
+        )
+
+        assert response.status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
