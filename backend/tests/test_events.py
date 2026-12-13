@@ -275,3 +275,50 @@ def test_update_event_rejects_invalid_price(client):
 
     assert response.status_code == 422
 
+#DELETING 
+
+def test_admin_can_delete_event(client):
+    event_id = create_test_event(client)
+
+    response = client.delete(f"/api/events/{event_id}")
+
+    assert response.status_code == 200
+    assert response.json()["message"] == "Event deleted successfully"
+
+
+def test_normal_user_cannot_delete_event(client):
+    event_id = create_test_event(client)
+
+    normal_user = User(
+        id=2,
+        name="Rahul",
+        email="rahul@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: normal_user
+
+    try:
+        response = client.delete(f"/api/events/{event_id}")
+        assert response.status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_delete_nonexistent_event(client):
+    admin = User(
+        id=1,
+        name="Admin",
+        email="admin@example.com",
+        hashed_password="test_hash",
+        role="admin"
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: admin
+
+    try:
+        response = client.delete("/api/events/9999")
+        assert response.status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
