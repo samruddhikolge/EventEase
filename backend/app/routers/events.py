@@ -8,6 +8,7 @@ from app.schemas.event import EventCreate, EventResponse
 from app.auth_dependencies import require_admin
 from datetime import datetime, timezone
 from sqlalchemy import or_
+from app.schemas.event import SeatAddition
 
 
 router = APIRouter(
@@ -182,4 +183,38 @@ def delete_event(
     return {
         "message": "Event deleted successfully"
     }
+
+#ADDING SAETS
+
+@router.post("/{event_id}/add-seats", response_model=EventResponse)
+def add_event_seats(
+    event_id: int,
+    seat_data: SeatAddition,
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin)
+):
+    # Find the event
+    event = db.query(Event).filter(
+        Event.id == event_id
+    ).first()
+
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found"
+        )
+
+    # Increase total and available seats
+    event.total_seats += seat_data.seats
+    event.available_seats += seat_data.seats
+
+    try:
+        db.commit()
+        db.refresh(event)
+        return event
+
+    except Exception:
+        db.rollback()
+        raise
+
 

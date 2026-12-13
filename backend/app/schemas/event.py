@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 
+
+
 class EventCreate(BaseModel):
     name: str = Field(min_length=2, max_length=150)
     event_code: str = Field(min_length=2, max_length=50)
@@ -40,3 +42,7 @@ class EventResponse(BaseModel):
     available_seats: int
 
     model_config = ConfigDict(from_attributes=True)
+
+    #SEAT ADDITION 
+class SeatAddition(BaseModel):
+    seats: int = Field(gt=0)
