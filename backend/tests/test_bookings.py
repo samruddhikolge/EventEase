@@ -106,3 +106,158 @@ def test_booking_requires_authentication(client, db_session):
     )
 
     assert response.status_code == 401
+
+#add cancellation 
+
+from app.models.booking import Booking
+
+
+def create_existing_booking(db_session, event_date=None):
+    """Create a user, event, and already-confirmed booking for cancellation tests."""
+    user = User(
+        name="Cancellation User",
+        email="cancel_user@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+
+    event = Event(
+        name="Cancellation Concert",
+        event_code="CANCEL100",
+        description="Cancellation test",
+        venue="Pune",
+        event_date=event_date or (
+            datetime.now(timezone.utc) + timedelta(days=30)
+        ),
+        ticket_price=500,
+        total_seats=100,
+        available_seats=98
+    )
+
+    db_session.add_all([user, event])
+    db_session.commit()
+    db_session.refresh(user)
+    db_session.refresh(event)
+
+    booking = Booking(
+        user_id=user.id,
+        event_id=event.id,
+        quantity=2,
+        total_price=1000,
+        status="confirmed"
+    )
+
+    db_session.add(booking)
+    db_session.commit()
+    db_session.refresh(booking)
+
+    return user, event, booking
+
+
+def test_user_can_cancel_own_booking(client, db_session):
+    user, event, booking = create_existing_booking(db_session)
+    authenticate_test_user(user)
+
+    try:
+        response = client.post(
+            f"/api/bookings/{booking.id}/cancel"
+        )
+
+        assert response.status_code == 200
+        assert response.json()["status"] == "cancelled"
+
+        db_session.refresh(event)
+        assert event.available_seats == 100
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_user_cannot_cancel_another_users_booking(client, db_session):
+    owner, event, booking = create_existing_booking(db_session)
+
+    another_user = User(
+        name="Another User",
+        email="another_cancel@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+    db_session.add(another_user)
+    db_session.commit()
+    db_session.refresh(another_user)
+
+    authenticate_test_user(another_user)
+
+    try:
+        response = client.post(
+            f"/api/bookings/{booking.id}/cancel"
+        )
+
+        assert response.status_code == 403
+
+        db_session.refresh(event)
+        assert event.available_seats == 98
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_booking_cannot_be_cancelled_twice(client, db_session):
+    user, event, booking = create_existing_booking(db_session)
+    authenticate_test_user(user)
+
+    try:
+        first_response = client.post(
+            f"/api/bookings/{booking.id}/cancel"
+        )
+        assert first_response.status_code == 200
+
+        second_response = client.post(
+            f"/api/bookings/{booking.id}/cancel"
+        )
+        assert second_response.status_code == 400
+
+        db_session.refresh(event)
+        assert event.available_seats == 100
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_booking_cannot_be_cancelled_after_event_starts(client, db_session):
+    past_date = datetime.now(timezone.utc) - timedelta(days=1)
+
+    user, event, booking = create_existing_booking(
+        db_session,
+        event_date=past_date
+    )
+    authenticate_test_user(user)
+
+    try:
+        response = client.post(
+            f"/api/bookings/{booking.id}/cancel"
+        )
+
+        assert response.status_code == 400
+
+        db_session.refresh(event)
+        assert event.available_seats == 98
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_cancel_nonexistent_booking(client, db_session):
+    user = User(
+        name="Missing Booking User",
+        email="missing_booking@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+
+    authenticate_test_user(user)
+
+    try:
+        response = client.post("/api/bookings/9999/cancel")
+        assert response.status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
