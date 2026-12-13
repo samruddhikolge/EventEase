@@ -43,6 +43,7 @@ def create_event(
         name=event_data.name,
         event_code=event_data.event_code,
         description=event_data.description,
+        image_url=event_data.image_url,
         venue=event_data.venue,
         event_date=event_data.event_date,
         ticket_price=event_data.ticket_price,
@@ -141,6 +142,7 @@ def update_event(
     event.name = event_data.name
     event.event_code = event_data.event_code
     event.description = event_data.description
+    event.image_url = event_data.image_url
     event.venue = event_data.venue
     event.event_date = event_data.event_date
     event.ticket_price = event_data.ticket_price

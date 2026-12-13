@@ -18,6 +18,10 @@ class Event(Base):
     )
 
     description = Column(Text, nullable=True)
+
+    # Optional image URL for the event poster.
+    image_url = Column(String(1000), nullable=True)
+
     venue = Column(String(200), nullable=False)
 
     event_date = Column(DateTime(timezone=True), nullable=False)

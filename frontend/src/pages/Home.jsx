@@ -30,24 +30,33 @@ const categories = [
   { name: "Art", icon: Palette },
 ];
 
-const eventImages = [
-  "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=900",
-  "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=900",
-  "https://images.unsplash.com/photo-1506157786151-b8491531f063?w=900",
-  "https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=900",
-];
+// Default poster shown when an event has no image URL or its image cannot load.
+const DEFAULT_EVENT_IMAGE =
+  "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=900";
 
-function getEventImage(event, index) {
-  return eventImages[index % eventImages.length];
+function getEventImage(event) {
+  return event.image_url || DEFAULT_EVENT_IMAGE;
 }
 
+// Format event date and time using Indian Standard Time.
+// Display the event's stored local date and time.
+// Do not force another timezone conversion.
 function formatDate(date) {
   if (!date) return "Date to be announced";
 
-  return new Date(date).toLocaleDateString("en-IN", {
+  const eventDate = new Date(date);
+
+  if (Number.isNaN(eventDate.getTime())) {
+    return "Date to be announced";
+  }
+
+  return eventDate.toLocaleString("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
   });
 }
 
@@ -560,8 +569,12 @@ function Home() {
               >
                 <div className="relative h-52 overflow-hidden">
                   <img
-                    src={getEventImage(event, index)}
+                    src={getEventImage(event)}
                     alt={event.name}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_EVENT_IMAGE;
+                    }}
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                   />
 

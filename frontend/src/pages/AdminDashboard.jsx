@@ -23,6 +23,7 @@ const EMPTY_EVENT = {
   name: "",
   event_code: "",
   description: "",
+  image_url: "",
   venue: "",
   event_date: "",
   ticket_price: "",
@@ -143,26 +144,44 @@ function AdminDashboard() {
     setNotice("");
   }
 
-  // Open the form with the selected event's existing values.
-  function openEditForm(event) {
-    setEditingId(event.id);
+  
+// Convert the API date into the local format required by datetime-local.
+function toLocalDateTimeInput(dateValue) {
+  if (!dateValue) return "";
 
-    setForm({
-      name: event.name || "",
-      event_code: event.event_code || "",
-      description: event.description || "",
-      venue: event.venue || "",
-      event_date: event.event_date
-        ? new Date(event.event_date).toISOString().slice(0, 16)
-        : "",
-      ticket_price: String(event.ticket_price ?? ""),
-      total_seats: String(event.total_seats ?? ""),
-    });
+  const date = new Date(dateValue);
 
-    setShowForm(true);
-    setError("");
-    setNotice("");
-  }
+  if (Number.isNaN(date.getTime())) return "";
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+// Open the form with the selected event's existing values.
+function openEditForm(event) {
+  setEditingId(event.id);
+
+  setForm({
+    name: event.name || "",
+    event_code: event.event_code || "",
+    description: event.description || "",
+    image_url: event.image_url || "",
+    venue: event.venue || "",
+    event_date: toLocalDateTimeInput(event.event_date),
+    ticket_price: String(event.ticket_price ?? ""),
+    total_seats: String(event.total_seats ?? ""),
+  });
+
+  setShowForm(true);
+  setError("");
+  setNotice("");
+}
+
 
   // Create or update an event using the backend API.
   async function handleSubmit(event) {
@@ -176,8 +195,9 @@ function AdminDashboard() {
       name: form.name.trim(),
       event_code: form.event_code.trim(),
       description: form.description.trim(),
+       image_url: form.image_url.trim() || null,
       venue: form.venue.trim(),
-      event_date: new Date(form.event_date).toISOString(),
+      event_date: form.event_date,
       ticket_price: Number(form.ticket_price),
       total_seats: Number(form.total_seats),
     };
@@ -496,6 +516,36 @@ function AdminDashboard() {
                     placeholder="Enter event name"
                     className="w-full rounded-xl border p-3 outline-none focus:border-violet-500"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold mb-2">
+                    Event Image URL
+                  </label>
+                  <input
+                    type="url"
+                    name="image_url"
+                    value={form.image_url}
+                    onChange={handleChange}
+                    placeholder="https://example.com/event-poster.jpg"
+                    className="w-full rounded-xl border p-3 outline-none focus:border-violet-500"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    Paste a publicly accessible image URL. Leave blank to use the default image.
+                  </p>
+                  {form.image_url && (
+                    <img
+                      src={form.image_url}
+                      alt="Event poster preview"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                      onLoad={(e) => {
+                        e.currentTarget.style.display = "block";
+                      }}
+                      className="mt-3 h-32 w-full rounded-lg border object-cover"
+                    />
+                  )}
                 </div>
 
                 <div>
