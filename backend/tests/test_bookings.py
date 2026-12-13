@@ -261,3 +261,76 @@ def test_cancel_nonexistent_booking(client, db_session):
         assert response.status_code == 404
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+#BOOKING APIS
+
+def test_user_can_view_own_bookings(client, db_session):
+    user, event, booking = create_existing_booking(db_session)
+    authenticate_test_user(user)
+
+    try:
+        response = client.get("/api/bookings/me")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        assert len(data) == 1
+        assert data[0]["id"] == booking.id
+        assert data[0]["event_id"] == event.id
+        assert data[0]["quantity"] == 2
+        assert data[0]["total_price"] == 1000
+        assert data[0]["status"] == "confirmed"
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_user_cannot_view_another_users_bookings(client, db_session):
+    owner, event, booking = create_existing_booking(db_session)
+
+    another_user = User(
+        name="Another User",
+        email="another_view@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+    db_session.add(another_user)
+    db_session.commit()
+    db_session.refresh(another_user)
+
+    authenticate_test_user(another_user)
+
+    try:
+        response = client.get("/api/bookings/me")
+
+        assert response.status_code == 200
+        assert response.json() == []
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_user_with_no_bookings_gets_empty_list(client, db_session):
+    user = User(
+        name="New User",
+        email="new_user_booking@example.com",
+        hashed_password="test_hash",
+        role="user"
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+
+    authenticate_test_user(user)
+
+    try:
+        response = client.get("/api/bookings/me")
+
+        assert response.status_code == 200
+        assert response.json() == []
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_view_bookings_requires_authentication(client):
+    response = client.get("/api/bookings/me")
+
+    assert response.status_code == 401
