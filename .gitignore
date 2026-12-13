@@ -1,20 +1,39 @@
-# Python cache files
+
+# Python cache
 __pycache__/
 *.py[cod]
+*.pyo
 
-# Virtual environment
+# Virtual environments
 venv/
 .venv/
+backend/venv/
 
-# SQLite database files
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# SQLite databases
 *.db
+*.sqlite
 *.sqlite3
 
-# Pytest cache
+# Pytest and coverage
 .pytest_cache/
+.coverage
+htmlcov/
 
-# Environment variables
-.env
+# Frontend dependencies and builds
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
 
 # Editor settings
 .vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db

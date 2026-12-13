@@ -28,6 +28,10 @@ const categories = [
   { name: "Comedy", icon: Mic2 },
   { name: "Sports", icon: Trophy },
   { name: "Art", icon: Palette },
+  { name: "Technology", icon: Ticket },
+  { name: "Workshops", icon: CalendarDays },
+  { name: "Theatre", icon: Mic2 },
+  { name: "Other", icon: Sparkles },
 ];
 
 // Default poster shown when an event has no image URL or its image cannot load.
@@ -153,9 +157,10 @@ function Home() {
         (event.venue || "").toLowerCase().includes(searchText) ||
         (event.event_code || "").toLowerCase().includes(searchText);
 
-      // Category filtering will be connected when categories
-      // are added to the backend.
-      const matchesCategory = selectedCategory === "All Events";
+      // Match the selected category against the category returned by the backend.
+      const matchesCategory =
+        selectedCategory === "All Events" ||
+        (event.category || "Other").toLowerCase() === selectedCategory.toLowerCase();
 
       return matchesSearch && matchesCategory;
     });
@@ -479,12 +484,6 @@ function Home() {
           ))}
         </div>
 
-        {selectedCategory !== "All Events" && (
-          <p className="mt-3 text-sm text-slate-500">
-            Category filtering will be enabled when event categories
-            are added to the backend.
-          </p>
-        )}
       </section>
 
       {/* UPCOMING EVENTS */}
@@ -579,7 +578,7 @@ function Home() {
                   />
 
                   <span className="absolute left-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-bold text-violet-700 shadow">
-                    Event
+                    {event.category || "Other"}
                   </span>
                 </div>
 
