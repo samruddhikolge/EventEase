@@ -156,4 +156,30 @@ def update_event(
     except Exception:
         db.rollback()
         raise
+#DELETING ONLY ADMINS 
+
+@router.delete("/{event_id}")
+def delete_event(
+    event_id: int,
+    db: Session = Depends(get_db),
+    admin=Depends(require_admin)
+):
+    # Find event
+    event = db.query(Event).filter(
+        Event.id == event_id
+    ).first()
+
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found"
+        )
+
+    # Delete event
+    db.delete(event)
+    db.commit()
+
+    return {
+        "message": "Event deleted successfully"
+    }
 
